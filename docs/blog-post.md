@@ -1,76 +1,108 @@
 ---
-title: "Necromancer: an autopsy, a spec and a pull request for abandoned Python repos"
+title: "Spec-driven resurrection: how a Kiro-style .kiro folder shaped a tool that revives dead Python repos"
 tags: kiro, python, hackathon, opensource
 ---
 
-*Written as part of the Kiroween 2026 hackathon (category: Resurrection).*
+*Written for the Kiroween 2026 hackathon (category: Resurrection).*
 
-Every company depends on open-source packages that nobody maintains anymore. They pin
-`numpy==1.8.1`, use `print` statements and `dict.iteritems()`, and carry CVEs fixed years
-ago. Teams keep running them because a rewrite is expensive. **Necromancer** explains why a
-repository died and then brings it back to life automatically.
+Kiro's idea is simple: before you write code, write down what it must do (requirements),
+how it will work (design) and the order you'll build it in (tasks). I took that idea
+seriously on a project about bringing abandoned Python repositories back to life, and then
+turned it around: the tool itself writes a Kiro-style spec for every repo it resurrects.
+This post is about how that went, what each piece of the `.kiro/` folder did, and where I
+fell short of the full Kiro workflow.
 
-- Live demo: https://necromancer-iota.vercel.app
 - Source: https://github.com/Yashika2211/kiroween
+- Live demo (recorded runs): https://necromancer-iota.vercel.app
 
-## The four stages
+## The project in one paragraph
 
-**1. Autopsy.** Paste a GitHub URL. Necromancer makes a shallow clone with git hooks disabled
-and writes a *Death Certificate*:
+**Necromancer** takes a GitHub URL for a dead Python repo and runs four stages. An
+*autopsy* produces a Death Certificate (Python 2 markers, dead dependencies, known CVEs from
+OSV, a decay score). A *ritual* writes a resurrection spec. The *resurrection* applies 2to3,
+pyupgrade, a removed-API table and dependency bumps, then runs the tests in a sealed Docker
+sandbox with the network off. The *rise* opens a pull request. On the demo repo `pyfin`
+(13 known CVEs, numpy pins that can't build today) that took it from "won't install" to
+8/8 tests passing on Python 3.12, with no LLM involved.
 
-- vital records from the GitHub API (born, last commit, archived)
-- Python 2 markers from a scanner that blanks out strings and comments and never imports the
-  code, so it works on files that are syntax errors in Python 3
-- every dependency checked against PyPI for the newest release that supports Python 3.12, plus
-  a table of dead packages (`nose`, `pycrypto`, `unittest2`, …)
-- known vulnerabilities from the OSV batch API, with CVSS-based severity and fixed versions
-- an install probe: `pip install` on Python 3.12 inside a Docker sandbox
-- a decay score from 0 to 100 with its breakdown, and a one-line cause of death
+## Specs: requirements, design, tasks
 
-**2. Ritual.** From those findings, Necromancer writes a resurrection spec in the same shape
-Kiro uses: `requirements.md` with EARS acceptance criteria ("WHEN any module is parsed with
-Python 3.12 THEN it SHALL NOT raise SyntaxError"), `design.md` and an ordered `tasks.md`.
+The repository has seven feature specs under `.kiro/specs/`: `autopsy`, `sandbox`,
+`ritual`, `resurrection`, `rise`, `graveyard-ui` and `mcp-osv`. Each has the three files.
 
-**3. Resurrection.** The tasks run in order, and each change is streamed to the UI as a diff:
+Requirements use EARS, which forces a precise shape: *WHEN something happens THE system
+SHALL respond*. For example, from the resurrection spec: "WHEN any module is parsed with
+Python 3.12 THEN it SHALL NOT raise SyntaxError". That sentence is directly testable, and it
+became a test.
 
-1. 2to3 fixers via fissix (a maintained fork of lib2to3, which is gone in Python 3.13)
-2. `pyupgrade --py312-plus`
-3. a table of removed APIs (`collections.Mapping`, `base64.encodestring`, unittest aliases, …)
-4. dependency manifests rewritten with minimal diffs, which also clears the CVEs
-5. generated smoke tests and hypothesis property tests
-6. install and test in the sandbox, network off; missing modules are added automatically
-7. if anything still fails, Claude repairs one file at a time, and a fix is kept only if it
-   parses and passes the tests
+The design file is where I decided things before they were expensive to change: that cloned
+code is never imported on the host, that `setup.py` is read with `ast` and never executed,
+that the sandbox gets no network during tests.
 
-**4. Rise.** A pull request on your fork, with the autopsy and the spec in the body.
+The tasks file is an ordered checklist, and I built in that order. The useful part was
+the notes I added when reality disagreed with the plan. The resurrection spec gained three
+tasks once the demo repos showed me that **"parses on Python 3" is not "works on Python 3"**:
+PyClojure's tests compared `map(...)` to a list, and pyfin compared `dict.keys()` to a list.
+Both files are valid Python 3 and both are wrong in it. The fix was to treat the whole
+codebase as Python 2 once any file fails to parse, and apply full 2to3 semantics everywhere.
+Having the tasks written down made that change a small edit, not a rethink.
 
-## What surprised me
+## Steering: rules that load only when they matter
 
-**"Parses on Python 3" is not "works on Python 3".** PyClojure's tests compared `map(...)` to
-a list; pyfin compared `dict.keys()` to a list. Both files are perfectly valid Python 3 and
-both are wrong in it. The fix was to treat the whole *codebase* as Python 2 once any file
-fails to parse or uses a Python-2-only builtin, and apply full 2to3 semantics everywhere.
+Steering documents carry the decisions I didn't want to repeat in every prompt:
 
-**Deterministic first, LLM last.** pyfin, a finance library with 13 known CVEs and numpy
-pins that can't even build today, went to **8/8 tests passing on Python 3.12 with no LLM
-involved**. The model is reserved for the leftovers that static tools can't see, like a
-`getattr(operator, "div")` built from a string.
+- `sandbox-security.md` treats cloned code like malware and lists what may and may not run
+  on the host. It is scoped to backend files.
+- `theme-and-tone.md` fixes the UI vocabulary (Summon, Death Certificate, Ritual, Rise),
+  the palette and the accessibility rules, such as honouring `prefers-reduced-motion` and
+  never showing a score by colour alone. It is scoped to frontend files.
+- `product.md`, `tech.md` and `code-style.md` cover the basics.
 
-**Untrusted code needs a lot of small decisions.** No network during tests. A read-only root
-filesystem. A non-root user. No secrets in the container environment. `setup.py` read with
-`ast`, never executed on the host. Each of those has a test.
+Scoping with `inclusion: always` versus `fileMatch` mattered more than I expected: security
+rules appear only when backend code is in play, so they stay short and sharp.
 
-## Kiro in this project
+## Hooks: the boring, useful automation
 
-The repository's `.kiro/` folder holds seven feature specs (requirements → design → tasks),
-steering documents for sandbox security and UI tone, four agent hooks (tests on save,
-typecheck on save, an accessibility review for new components, and an OSV rescan when
-dependency files change), and a custom MCP server, `mcp-osv`, for vulnerability lookups.
-The product follows the same idea: every repository it resurrects gets its own spec in
-the pull request.
+Four hooks live in `.kiro/hooks/`:
 
-The code was written with an AI coding assistant (Claude Code), working through those specs in
-order.
+1. Run the backend tests when a Python file is saved.
+2. Typecheck the frontend on save.
+3. Review every new React component against the accessibility rules.
+4. Re-query OSV whenever a `requirements*.txt`, `setup.py`, `setup.cfg` or
+   `pyproject.toml` changes, so a dependency bump never quietly reintroduces a known CVE.
+
+The fourth one is my favourite, because it uses the next piece.
+
+## MCP: a custom server for vulnerability lookups
+
+`mcp-osv` is a small MCP server (Python SDK v2) with two tools: `query_vulns(package,
+version)` and `get_vuln(id)`. It is registered in `.kiro/settings/mcp.json`, so the IDE can
+ask about vulnerabilities directly and the rescan hook can use it. It shares its OSV logic
+with the app, so the IDE and the product always agree on what counts as vulnerable.
+
+## Property-based testing
+
+For a tool whose job is to rewrite other people's code, example tests aren't enough.
+Hypothesis properties cover the risky parts: the URL parser never crashes and never yields a
+path-traversal name on arbitrary input; the decay score stays within 0 to 100 and always
+equals its visible breakdown; and rewritten Python 2 code (`iteritems`, `xrange`, and so on)
+returns the same results as the Python 2 meaning on generated dictionaries. Necromancer also
+*generates* Hypothesis tests for the repos it resurrects, comparing each rewritten pure
+function with a frozen copy of the original.
+
+## Honest limits
+
+- I did not use Kiro Crew, custom agents or Kiro powers.
+- The specs, steering and implementation were written with an AI coding assistant (Claude
+  Code), working in Kiro's spec, design, tasks order. I did not run the whole build inside
+  the Kiro IDE, so this is a project that follows Kiro's method and file formats, not a
+  recording of a Kiro session.
+
+## What I'd tell someone starting
+
+Write the requirements as sentences you can turn into tests. Keep the tasks file honest:
+when the plan is wrong, change the plan, don't just change the code. And let steering carry
+your non-negotiables so you stop retyping them.
 
 ## Try it
 
