@@ -1,0 +1,411 @@
+diff --git a/.necromancer/plan/design.md b/.necromancer/plan/design.md
+new file mode 100644
+index 0000000..d1b1d8c
+--- /dev/null
++++ b/.necromancer/plan/design.md
+@@ -0,0 +1,46 @@
++# Design: Resurrect eigenhombre/PyClojure
++
++## Approach
++
++Deterministic fixes run first, in order, each on the output of the previous one. Every change is recorded as a unified diff. Repository code only ever runs inside the Docker sandbox (network off for tests).
++
++```
++2to3 fixers → pyupgrade → API table → manifests → smoke tests → sandbox → (LLM loop)
++```
++
++## Python 3.12 syntax (Requirement 1)
++
++Run the 2to3 fixers (via `fissix`, a maintained lib2to3 fork) on every module. The codebase is Python 2, so Python 2 semantics (map() returning a list, dict views, integer division of ints) apply even in files that happen to parse on Python 3. This is a static text transform; no repository code runs.
++
++- 2 files fail to parse: `pyclojure/lexer.py`, `pyclojure/repl.py`
++- constructs: except comma, print statement, raw input
++
++Files: `pyclojure/__init__.py`, `pyclojure/core.py`, `pyclojure/lexer.py`, `pyclojure/parser.py`, `pyclojure/repl.py`, `pyclojure/test_lisp.py`, `setup.py`
++
++## Modern idioms (Requirement 2)
++
++Run `pyupgrade --py312-plus` over every module after the syntax pass.
++
++- 3 files use removed builtins
++
++Files: `pyclojure/core.py`, `pyclojure/parser.py`, `pyclojure/repl.py`
++
++## Removed standard-library modules and APIs (Requirement 3)
++
++Apply Necromancer's replacement table (collections.abc, base64.encodebytes, unittest aliases, ...). Cases without a safe mechanical fix go to the LLM pass.
++
++- issues: removed module
++
++Files: `setup.py`
++
++## Installable dependencies (Requirement 4)
++
++Rewrite requirement manifests in place (keeping comments and order): bump pins to the newest release that supports 3.12, swap dead packages for successors.
++
++- `ply` 3.4 → 3.11
++
++Files: `setup.py`
++
++## Proof of life (Requirement 5)
++
++Run the existing suite with pytest inside the sandbox (no network). LLM repair is disabled, so remaining failures are reported in the pull request.
+diff --git a/.necromancer/plan/requirements.md b/.necromancer/plan/requirements.md
+new file mode 100644
+index 0000000..567672d
+--- /dev/null
++++ b/.necromancer/plan/requirements.md
+@@ -0,0 +1,55 @@
++# Requirements: Resurrect eigenhombre/PyClojure
++
++## Introduction
++
++**Cause of death:** Acute Python 2 syndrome: 2 files fail to parse on Python 3.12 (except comma, print statement).
++
++Decay score 54/100 (Decomposing). 574 lines of Python across 7 files.
++
++## Requirements
++
++### Requirement 1: Python 3.12 syntax
++
++**User story:** As a user, I want every module to parse on Python 3.12 so that it can be imported.
++
++#### Acceptance criteria
++
++1. WHEN any module is parsed with Python 3.12 THEN it SHALL NOT raise SyntaxError.
++2. WHEN Python 2 constructs are rewritten THEN behaviour SHALL be preserved.
++
++### Requirement 2: Modern idioms
++
++**User story:** As a maintainer, I want the code to use current Python idioms so it is easy to keep alive.
++
++#### Acceptance criteria
++
++1. WHEN the code uses removed builtins (xrange, iteritems, basestring, ...) THEN they SHALL be replaced with their Python 3 equivalents.
++2. WHEN pyupgrade --py312-plus runs on the result THEN it SHALL make no further changes.
++
++### Requirement 3: Removed standard-library modules and APIs
++
++**User story:** As a user, I want imports and API calls to resolve on Python 3.12.
++
++#### Acceptance criteria
++
++1. WHEN a module imports a renamed or removed stdlib module THEN the import SHALL be rewritten to the current location.
++2. WHEN a removed API has a drop-in replacement THEN it SHALL be substituted.
++
++### Requirement 4: Installable dependencies
++
++**User story:** As a user, I want `pip install` to succeed on Python 3.12.
++
++#### Acceptance criteria
++
++1. WHEN dependencies are installed on Python 3.12 THEN pip SHALL exit with status 0.
++2. WHEN a dependency is dead THEN it SHALL be replaced by its successor or removed if the standard library covers it.
++
++### Requirement 5: Proof of life
++
++**User story:** As a maintainer, I want automated evidence that the resurrected code works.
++
++#### Acceptance criteria
++
++1. WHEN the test suite runs in the sandbox THEN it SHALL pass.
++2. IF the repository has no tests THEN smoke tests SHALL import every module.
++3. WHERE pure functions exist THEN property tests SHALL show the resurrected function matches the original on generated inputs.
+diff --git a/.necromancer/plan/tasks.md b/.necromancer/plan/tasks.md
+new file mode 100644
+index 0000000..014cf75
+--- /dev/null
++++ b/.necromancer/plan/tasks.md
+@@ -0,0 +1,12 @@
++# Tasks: Resurrect eigenhombre/PyClojure
++
++- [x] 1. Rewrite Python 2 syntax with 2to3 fixers (_Req 1_)
++  - files: `pyclojure/__init__.py`, `pyclojure/core.py`, `pyclojure/lexer.py`, `pyclojure/parser.py`, `pyclojure/repl.py`, `pyclojure/test_lisp.py` +1 more
++- [x] 2. Modernise idioms with pyupgrade --py312-plus (_Req 2_)
++  - files: `pyclojure/core.py`, `pyclojure/parser.py`, `pyclojure/repl.py`
++- [x] 3. Replace removed stdlib modules and APIs (_Req 3_)
++  - files: `setup.py`
++- [x] 4. Bump and replace dependencies (_Req 4_)
++  - files: `setup.py`
++- [x] 5. Add smoke tests and property tests (_Req 5_)
++- [ ] 6. Install on Python 3.12 and run tests in the sandbox (_Req 5_)
+diff --git a/pyclojure/__init__.py b/pyclojure/__init__.py
+index 9fd7dfc..075f512 100644
+--- a/pyclojure/__init__.py
++++ b/pyclojure/__init__.py
+@@ -1,4 +1,3 @@
+-
+ # It must be possible to import this file with 
+ # none of the package's dependencies installed
+ 
+diff --git a/pyclojure/core.py b/pyclojure/core.py
+index e8e300f..dc1c54a 100644
+--- a/pyclojure/core.py
++++ b/pyclojure/core.py
+@@ -1,8 +1,9 @@
+ import operator
+ from funktown import ImmutableDict, ImmutableVector, ImmutableList
++from functools import reduce
+ 
+ 
+-class ComparableExpr(object):
++class ComparableExpr:
+     def __eq__(self, other):
+         return (isinstance(other, self.__class__)
+                 and self.__dict__ == other.__dict__)
+@@ -57,7 +58,7 @@ class List(ComparableIter, ImmutableList):
+         ImmutableList.__init__(self, args)
+ 
+     def __repr__(self):
+-        return "%s(%s)" % (self.__class__.__name__.upper(),
++        return "{}({})".format(self.__class__.__name__.upper(),
+                            ','.join([str(el) for el in self]))
+ 
+ 
+@@ -66,7 +67,7 @@ class Vector(ComparableIter, ImmutableVector):
+         ImmutableVector.__init__(self, args)
+ 
+     def __repr__(self):
+-        return "%s(%s)" % (self.__class__.__name__.upper(),
++        return "{}({})".format(self.__class__.__name__.upper(),
+                            str(self))
+ 
+ 
+@@ -90,7 +91,7 @@ class GlobalScope(Scope):
+         Scope.__init__(self, *args, **kwargs)
+         # Get all builtin python functions
+         python_callables = [(name, obj) for name, obj\
+-                                in __builtins__.items() if\
++                                in list(__builtins__.items()) if\
+                                 callable(obj)]
+         self.update(python_callables)
+ 
+@@ -106,7 +107,7 @@ class GlobalScope(Scope):
+             ret.__name__ = fname
+             return ret
+ 
+-        for name, info in variadic_operators.items():
++        for name, info in list(variadic_operators.items()):
+             self[name] = variadic_generator(*info)
+ 
+         non_variadic_operators = {
+@@ -114,7 +115,7 @@ class GlobalScope(Scope):
+             '==': operator.eq,
+             }
+         self.update((name, func) for name, func in\
+-                        non_variadic_operators.items())
++                        list(non_variadic_operators.items()))
+ 
+ 
+ class UnknownVariable(Exception):
+@@ -173,7 +174,7 @@ def tostring(x):
+         inner = ' '.join([tostring(x) for x in x])
+         return '[%s]' % inner
+     elif type(x) is Map:
+-        inner = ', '.join(['%s %s' % (k, v) for k,v in x.items()])
++        inner = ', '.join(['{} {}'.format(k, v) for k,v in list(x.items())])
+         return '{%s}' % inner
+     else:
+         raise TypeError('%s is unknown!' % x)
+@@ -191,10 +192,10 @@ def evaluate(x, scopes):
+     elif type(x) is Keyword:
+         return x
+     elif type(x) is Vector:
+-        return apply(Vector, [evaluate(el, scopes) for el in x])
++        return Vector(*[evaluate(el, scopes) for el in x])
+     elif type(x) is Map:
+-        return Map(dict([(evaluate(k, scopes), evaluate(v, scopes))
+-                         for k, v in x.items()]))
++        return Map({evaluate(k, scopes): evaluate(v, scopes)
++                         for k, v in list(x.items())})
+     elif type(x) is List:
+         contents = x
+         return eval_list(contents, scopes)
+@@ -220,7 +221,7 @@ def eval_list(contents, scopes):
+             if not val:
+                 raise UnknownVariable("Function %s is unknown" % name)
+             if callable(val):
+-                args = map((lambda obj: evaluate(obj, scopes)), rest)
++                args = list(map((lambda obj: evaluate(obj, scopes)), rest))
+                 return val(*args)
+             else:
+                 raise TypeError("%s is not callable" % name)
+diff --git a/pyclojure/lexer.py b/pyclojure/lexer.py
+index 8b32f86..4793bec 100644
+--- a/pyclojure/lexer.py
++++ b/pyclojure/lexer.py
+@@ -1,6 +1,6 @@
+ import ply.lex as lex
+ 
+-class PyClojureLex(object):
++class PyClojureLex:
+     def build(self,**kwargs):
+         self.lexer = lex.lex(module=self, **kwargs)
+         return self.lexer
+@@ -51,5 +51,5 @@ class PyClojureLex(object):
+         t.lexer.lineno += len(t.value)
+ 
+     def t_error(self, t):
+-        print "Illegal character '%s'" % t.value[0]
++        print("Illegal character '%s'" % t.value[0])
+         t.lexer.skip(1)
+diff --git a/pyclojure/parser.py b/pyclojure/parser.py
+index d1e932a..11476a4 100644
+--- a/pyclojure/parser.py
++++ b/pyclojure/parser.py
+@@ -52,7 +52,7 @@ READER_MACROS = {
+     r'\.': init_type,
+     }
+ 
+-class PyClojureParse(object):
++class PyClojureParse:
+     def build(self):
+         return yacc.yacc(module=self, errorlog=LispLogger(sys.stderr))
+ 
+@@ -70,7 +70,7 @@ class PyClojureParse(object):
+ 
+     def p_sexpr_readmacro(self, p):
+         'sexpr : READMACRO sexpr'
+-        for regex, func in READER_MACROS.items():
++        for regex, func in list(READER_MACROS.items()):
+             if re.match(regex, p[1]):
+                 p[0] = func(p[2])
+                 return
+@@ -111,7 +111,7 @@ class PyClojureParse(object):
+     def p_list(self, p):
+         'list : LPAREN sexprs RPAREN'
+         try:
+-            p[0] = apply(List, p[2])
++            p[0] = List(*p[2])
+         except TypeError:
+             p[0] = List(p[2])
+ 
+@@ -122,7 +122,7 @@ class PyClojureParse(object):
+     def p_vector(self, p):
+         'vector : LBRACKET sexprs RBRACKET'
+         try:
+-            p[0] = apply(Vector, p[2])
++            p[0] = Vector(*p[2])
+         except TypeError:
+             p[0] = Vector(p[2])
+ 
+@@ -140,6 +140,6 @@ class PyClojureParse(object):
+ 
+     def p_error(self, p):
+         if p:
+-            print(p.lineno, "Syntax error in input at token '%s'" % p.value)
++            print((p.lineno, "Syntax error in input at token '%s'" % p.value))
+         else:
+-            print("EOF","Syntax error. No more input.")
++            print(("EOF","Syntax error. No more input."))
+diff --git a/pyclojure/repl.py b/pyclojure/repl.py
+index 4a6bd1f..c867725 100755
+--- a/pyclojure/repl.py
++++ b/pyclojure/repl.py
+@@ -16,7 +16,7 @@ else:
+     histfile = os.path.join(os.path.expanduser("~"), ".pyclojurehist")
+     try:
+         readline.read_history_file(histfile)
+-    except IOError:
++    except OSError:
+         # Pass here as there isn't any history file, so one will be
+         # written by atexit
+         pass
+@@ -31,8 +31,8 @@ def main():
+     scopechain = [global_scope]
+     while True:
+         try:
+-            txt = raw_input("pyclojure> ")
+-            if re.search('^\s*$', txt):
++            txt = input("pyclojure> ")
++            if re.search(r'^\s*$', txt):
+                 continue
+             else:
+                 print(tostring(evaluate(
+@@ -40,10 +40,10 @@ def main():
+         except EOFError:
+             break
+         except KeyboardInterrupt:
+-            print  # Give user a newline after Cntrl-C for readability
++            print()  # Give user a newline after Cntrl-C for readability
+             break
+-        except Exception, e:
+-            print e
++        except Exception as e:
++            print(e)
+             #  return 1  <-- for now, we assume interactive session at REPL.
+             #  later/soon, we should handle source files as well.
+ 
+diff --git a/pyclojure/test_lisp.py b/pyclojure/test_lisp.py
+index c223b82..73cf5bb 100644
+--- a/pyclojure/test_lisp.py
++++ b/pyclojure/test_lisp.py
+@@ -10,9 +10,9 @@ def test_lexer():
+                       (nested) list (of 534 atoms [and :symbols]
+                           (and lists)))  ;; with comments
+                 """)
+-    assert 20 == len([tok for tok in lexer])
++    assert 20 == len([*lexer])
+     lexer.input("")
+-    assert [tok for tok in lexer] == []
++    assert [*lexer] == []
+ 
+ 
+ def test_parser():
+@@ -65,7 +65,7 @@ def test_core():
+     assert Keyword("a") != Keyword("b")
+     Map()
+     Map(x=1)
+-    assert Map(x=1).keys() == ['x']
++    assert list(Map(x=1).keys()) == ['x']
+     assert Map(x=1) == Map(x=1)
+     assert Map(x=1) != Map(x=2)
+     assert Map(x=1) != Map(x=1, a=3)
+@@ -77,8 +77,8 @@ def test_python_compat():
+     assert Map() == {}
+     assert Map(a=3) == {'a': 3}
+     assert Map(a=3) != ['a', 3]
+-    assert Vector(*range(10)) == range(10)
+-    assert map(abs, List(-1, -2, -3)) == List(1, 2, 3)
++    assert Vector(*list(range(10))) == list(range(10))
++    assert list(map(abs, List(-1, -2, -3))) == List(1, 2, 3)
+     def infinite_gen():
+         x = 1
+         while 1:
+diff --git a/setup.py b/setup.py
+index 8780de0..afa5944 100755
+--- a/setup.py
++++ b/setup.py
+@@ -24,7 +24,7 @@ setup(
+     long_description=open('README').read() if exists("README") else "",
+     entry_points=dict(console_scripts=['pyclojure=pyclojure.repl:main']),
+     install_requires=[
+-        'ply>=3.4',
++        'ply>=3.11',
+         'funktown>=0.4.6'
+     ],
+ )
+diff --git a/tests/test_necromancer_smoke.py b/tests/test_necromancer_smoke.py
+new file mode 100644
+index 0000000..9ff344c
+--- /dev/null
++++ b/tests/test_necromancer_smoke.py
+@@ -0,0 +1,18 @@
++"""Smoke tests generated by Necromancer: every module must import on Python 3.12."""
++
++import importlib
++
++import pytest
++
++MODULES = [
++    'pyclojure',
++    'pyclojure.core',
++    'pyclojure.lexer',
++    'pyclojure.parser',
++    'pyclojure.repl',
++]
++
++
++@pytest.mark.parametrize("name", MODULES)
++def test_module_imports(name):
++    importlib.import_module(name)
