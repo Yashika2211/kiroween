@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IM_Fell_English, Inter, JetBrains_Mono, Pirata_One } from "next/font/google";
 
+import { DemoBanner } from "@/components/DemoBanner";
 import { Fog } from "@/components/Fog";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <Fog />
         <div className="relative z-10 flex min-h-screen flex-col">
+          <DemoBanner />
           <SiteHeader />
           <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 sm:px-6">
             {children}

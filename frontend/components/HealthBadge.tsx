@@ -17,6 +17,13 @@ export function HealthBadge() {
       .catch(() => setDown(true));
   }, []);
 
+  if (health && health.version === "demo") {
+    return (
+      <p role="status" className="rounded-full border border-candle/60 px-3 py-1 text-xs text-candle">
+        Recorded demo
+      </p>
+    );
+  }
   if (down) {
     return (
       <p role="status" className="rounded-full border border-blood/60 px-3 py-1 text-xs text-[#ffb3b6]">

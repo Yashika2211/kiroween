@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { api } from "./api";
+import { isDemo } from "./demo";
 import { initialView, jobReducer, type JobView } from "./jobReducer";
 import { ACTIVE_STATUSES } from "./types";
 
@@ -65,7 +66,11 @@ export function useJobStream(jobId: string, generation = 0): JobView & { reload:
     const source = new EventSource(`${api.eventsUrl(jobId)}?after=${lastSeqRef.current}`);
     streamOpen.current = true;
     source.onopen = () => dispatch({ type: "connected", connected: true });
-    source.onerror = () => dispatch({ type: "connected", connected: false });
+    source.onerror = () => {
+      dispatch({ type: "connected", connected: false });
+      // No live API (recorded demo): stop the browser's endless reconnect attempts.
+      if (isDemo()) source.close();
+    };
     const handlers = EVENTS.map((name) => {
       const handler = (e: Event) => {
         // EventSource also fires a native "error" Event (no data) when the connection drops;

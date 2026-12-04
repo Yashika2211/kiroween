@@ -1,3 +1,4 @@
+import { DEMO_MESSAGE, demoData, enterDemo, isDemo } from "./demo";
 import type { Health, Job, JobSummary } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -13,6 +14,13 @@ export class ApiError extends Error {
   }
 }
 
+async function demoFallback(path: string): Promise<unknown> {
+  if (path === "/api/jobs") return demoData.jobs();
+  if (path === "/api/health") return { ok: false, version: "demo", docker: false, llm: false, github: false };
+  const match = /^\/api\/jobs\/([^/]+)$/.exec(path);
+  return match?.[1] ? demoData.job(decodeURIComponent(match[1])) : null;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -22,7 +30,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(0, "unreachable", "The crypt is sealed: can't reach the Necromancer API.");
+    // Read-only requests fall back to the recorded demo; actions explain why they can't run.
+    if (!init?.method || init.method === "GET") {
+      const fallback = await demoFallback(path);
+      if (fallback !== null) {
+        enterDemo();
+        return fallback as T;
+      }
+    }
+    throw new ApiError(0, "unreachable", isDemo() ? DEMO_MESSAGE : "The crypt is sealed: can't reach the Necromancer API.");
   }
   if (!response.ok) {
     let code = "error";
@@ -55,6 +71,11 @@ export const api = {
     try {
       response = await fetch(`${API_URL}/api/jobs/${encodeURIComponent(id)}`, { cache: "no-store" });
     } catch {
+      const recorded = await demoData.job(id);
+      if (recorded) {
+        enterDemo();
+        return { job: recorded, seq: 0 };
+      }
       throw new ApiError(0, "unreachable", "The crypt is sealed: can't reach the Necromancer API.");
     }
     if (!response.ok) {
@@ -66,6 +87,7 @@ export const api = {
   resurrect: (id: string) =>
     request<Job>(`/api/jobs/${encodeURIComponent(id)}/resurrect`, { method: "POST" }),
   bury: (id: string) => request<void>(`/api/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  patchUrl: (id: string) => `${API_URL}/api/jobs/${encodeURIComponent(id)}/patch`,
+  patchUrl: (id: string) =>
+    isDemo() ? demoData.patchUrl(id) : `${API_URL}/api/jobs/${encodeURIComponent(id)}/patch`,
   eventsUrl: (id: string) => `${API_URL}/api/jobs/${encodeURIComponent(id)}/events`,
 };

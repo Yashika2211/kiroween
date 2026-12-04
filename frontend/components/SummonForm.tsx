@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ApiError, api } from "@/lib/api";
+import { isDemo } from "@/lib/demo";
 import { parseRepo } from "@/lib/validate";
 
 const EXAMPLES = ["eigenhombre/PyClojure", "opendoor-labs/pyfin", "nvie/times"];
@@ -30,6 +31,14 @@ export function SummonForm() {
       const job = await api.summon(`https://github.com/${repo}`);
       router.push(`/jobs/${job.id}`);
     } catch (err) {
+      // Recorded demo: open the recorded run of a demo repo instead of failing.
+      if (isDemo()) {
+        const recorded = (await api.jobs().catch(() => [])).find((g) => g.repo.toLowerCase() === repo.toLowerCase());
+        if (recorded) {
+          router.push(recorded.status === "risen" ? `/jobs/${recorded.id}/ritual` : `/jobs/${recorded.id}`);
+          return;
+        }
+      }
       setError(err instanceof ApiError ? err.message : "The summoning failed. Try again.");
       setBusy(false);
     }
