@@ -8,7 +8,7 @@ autopsy, a resurrection spec, and a working pull request for Python 3.12.
 
 Built for **Kiroween 2026**, category: **Resurrection**.
 
-**🎬 [Demo video (2:34)](https://github.com/Yashika2211/kiroween/releases/download/v1.0.0/necromancer-demo.mp4)** · **🪦 [Live app](https://necromancer-iota.vercel.app)**
+**🎬 [Demo video (2:34)](https://github.com/Yashika2211/kiroween/releases/download/v1.0.0/necromancer-demo.mp4)** · **🪦 [Live app](https://necromancer-iota.vercel.app)** (recorded runs of the demo repos; [run it locally](#run-it-locally-about-5-minutes) to summon your own)
 
 ```
 Summon ──▶ Autopsy ──▶ Ritual ──▶ Resurrection ──▶ Rise
@@ -125,7 +125,7 @@ make test     # backend (pytest + hypothesis), mcp-osv, frontend (vitest)
 make lint     # ruff, eslint, tsc --strict
 ```
 
-The backend suite (180+ tests) covers URL fuzzing, marker detection and its false positives,
+The backend suite (190+ tests) covers URL fuzzing, marker detection and its false positives,
 dependency parsing (including proof that `setup.py` is never executed), CVSS scoring, the
 decay score's bounds (property-based), 2to3 and API fixes preserving Python 2 semantics
 (property-based), snapshot tests of the generated spec and PR body, the bounded LLM loop, a
