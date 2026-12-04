@@ -1,153 +1,191 @@
-# Devpost submission kit
+# Devpost submission: copy and paste
 
-Everything needed for the Kiroween 2026 submission (category: **Resurrection**).
-Deadline: **Dec 4, 2026, 2:00 PM PT**.
+Kiroween 2026 · category **Resurrection** · deadline **Dec 4, 2026, 2:00 PM PT (Dec 5, 3:30 AM IST)**.
+Every field of the form is below, in order. Things only you can do are marked **YOU**.
 
-## Checklist
+## Before you submit (about 10 minutes)
 
-- [x] Public repo with an OSI licence (MIT) and `.kiro/` committed (not in `.gitignore`)
-- [x] README lets a judge run it locally in under 5 minutes
-- [x] "How I used Kiro" written from what is actually in `.kiro/` (edit it if you do more in Kiro)
-- [x] Demo video recorded from the real app: `necromancer-demo.mp4` (2:34) + `necromancer-demo.srt` captions
-- [ ] Upload the video to YouTube (public or unlisted) and paste the link into Devpost
-- [x] Frontend deployed: https://necromancer-iota.vercel.app
-- [ ] Backend: `fly auth login`, then `scripts/deploy.sh` (needs a Fly account with billing; about $15/month)
-- [ ] Add `GITHUB_TOKEN` + `ANTHROPIC_API_KEY` to the deployed backend so judges see a real PR
-- [ ] Paste the text below into Devpost
+1. **YOU: upload the video to YouTube as Public.** File: `necromancer-demo.mp4` on your Desktop
+   (2:34). Title: `Necromancer: resurrecting abandoned Python repos (Kiroween 2026)`. Add
+   `necromancer-demo.srt` as English subtitles (YouTube Studio → Subtitles → Upload file).
+   Copy the YouTube link into the "Video demo link" field.
+2. **YOU: paste the fields below into the Devpost form**, pick category **Resurrection**, and submit.
+3. Optional: post the social post and the blog post (end of this file) for the two bonus prizes.
+4. Optional: `fly auth login`, then `scripts/deploy.sh`, if you want the live site to accept
+   new repositories instead of showing the recorded demo (Fly needs a card, about $15/month).
 
 ---
 
-## Devpost text
+## Project name
 
-### Inspiration
-Every company runs on open-source packages that nobody maintains anymore. They break on
-current Python, pin versions with known CVEs, and get kept alive only because rewriting them
-is expensive. I wanted to give those projects a proper funeral and then bring them back.
+Necromancer
 
-### What it does
+## Elevator pitch (200 characters max)
+
+Paste a dead Python repo. Necromancer performs an autopsy, writes a Kiro-style resurrection spec, rewrites it for Python 3.12 in a sealed sandbox, and opens a pull request.
+
+## Category
+
+Resurrection
+
+## Try it out links
+
+- Live app: https://necromancer-iota.vercel.app
+- Source: https://github.com/Yashika2211/kiroween
+
+## Video demo link
+
+**YOU:** the YouTube link from step 1.
+
+## Notes for judges (private field)
+
+No login is needed. The live site serves **recorded runs** of the three demo repositories and
+says so in a banner, because the sandbox backend needs a Docker host. To try it end to end
+with any repository, run it locally in about 5 minutes: `git clone`, `make setup`,
+`make api`, `make web` (Docker, uv and Node 20 required; see the README).
+Optional `.env` keys: `GITHUB_TOKEN` (real pull requests) and `ANTHROPIC_API_KEY`
+(the Claude repair loop).
+
+## About the project (the main description, markdown)
+
+## Inspiration
+Companies run on open-source packages that nobody maintains anymore. They break on current
+Python, pin versions with known CVEs, and stay in production only because rewriting them is
+expensive. I wanted to give those projects a proper autopsy, then bring them back.
+
+## What it does
 Paste the URL of an abandoned Python repository. Necromancer:
 
-1. **Performs an autopsy** in about 10 seconds and issues a **Death Certificate**: when it was born
-   and died, Python 2 markers found by a static scanner, dead and outdated dependencies, known
-   vulnerabilities from OSV, whether it still installs on Python 3.12, a decay score out of
-   100 and a cause of death.
-2. **Performs the ritual**: it writes a Kiro-style resurrection spec (requirements in EARS
-   format, design and tasks) from those findings.
-3. **Resurrects it**: 2to3 fixers, pyupgrade, a removed-API replacement table, dependency
-   bumps that clear the CVEs, generated smoke and hypothesis property tests, then the real
-   tests inside a network-isolated Docker sandbox. Anything still failing goes to Claude,
-   one file at a time, until the tests pass.
-4. **Rises**: it opens a pull request on your fork with the autopsy and the plan in the body.
+1. **Performs an autopsy** (about 10 s) and issues a **Death Certificate**: born and died
+   dates from GitHub, Python 2 markers found by a static scanner that never runs the code,
+   dead and outdated dependencies checked against PyPI, known vulnerabilities from the OSV
+   database, whether it still installs on Python 3.12, a **decay score** out of 100 with its
+   breakdown, and a one-line **cause of death**.
+2. **Performs the ritual**: it writes a Kiro-style resurrection spec from the findings
+   (`requirements.md` in EARS format, `design.md`, `tasks.md`).
+3. **Resurrects it**, task by task: 2to3 fixers, pyupgrade, a removed-API replacement table,
+   dependency bumps that also clear the CVEs, generated smoke tests and hypothesis property
+   tests, then the real test suite inside a Docker sandbox with the network switched off.
+   Missing dependencies are detected from the test output and added. Anything still failing
+   goes to Claude, one file at a time, and a fix is kept only if it parses and passes.
+4. **Rises**: it opens a pull request on your fork with the autopsy and the spec in the body,
+   or hands you a patch.
 
-Each step streams live: candles light up as tasks finish, and every rewrite appears as a diff.
+Every step streams live: candles light up as tasks finish, and every rewrite appears as a diff
+labelled with the tool that made it.
 
-### How I built it
-- **Backend:** Python 3.12, FastAPI, Server-Sent Events, SQLite; fissix (a maintained
-  lib2to3 fork), pyupgrade, the OSV batch API, the GitHub REST API, the Anthropic API.
-- **Sandbox:** one Docker container per phase with dropped capabilities, memory/CPU/PID limits,
-  a read-only root, a non-root user, and **no network while tests run**. The host never imports or
-  executes cloned code; even `setup.py` is read with `ast`.
-- **Frontend:** Next.js 14 App Router, TypeScript strict, Tailwind, Framer Motion; canvas fog,
-  an aged-paper certificate, SVG candles, a cracking-tombstone rise animation. Every animation
-  respects `prefers-reduced-motion`, and scores are always shown as a number plus a label.
-- **Custom MCP server** `mcp-osv` exposing `query_vulns` and `get_vuln`.
-- 180+ backend tests, including hypothesis property tests showing the rewrites preserve
-  Python 2 semantics.
+**Results on the three demo repos:** `opendoor-labs/pyfin` (13 known CVEs, numpy 1.8.1 pins
+that can't build today) goes from "won't install" to **8/8 tests passing** with deterministic
+fixes alone. `PyClojure` (real Python 2 syntax) and `nvie/times` (dead `unittest2`
+dependency, archived) install and get most of the way. Each then stops on one failing test that
+static tools can't fix, which is the Claude step's job. The UI shows those two as
+"Stirring", not "Risen".
 
-### How I used Kiro
-The project is organised the way Kiro works, and everything Kiro reads lives in `.kiro/`:
+## How I built it
+- **Backend:** Python 3.12, FastAPI, Server-Sent Events, SQLite; fissix (a maintained lib2to3
+  fork, since lib2to3 is gone in 3.13), pyupgrade, the OSV batch API, the GitHub REST API and
+  the Anthropic API.
+- **Sandbox:** a fresh Docker container per phase with all capabilities dropped,
+  `no-new-privileges`, CPU, memory and PID limits, a read-only root, a non-root user and **no
+  network during tests**. The host never imports or executes cloned code; `setup.py` is read
+  with `ast`.
+- **Frontend:** Next.js 14, TypeScript (strict), Tailwind, Framer Motion: canvas fog, an
+  aged-paper Death Certificate, SVG candles, and a tombstone that cracks open when the tests
+  pass. Every animation respects `prefers-reduced-motion`, scores are never shown by colour
+  alone, and everything is keyboard-reachable.
+- **Custom MCP server** `mcp-osv` (`query_vulns`, `get_vuln`).
+- **Tests:** 190+ backend tests (pytest + hypothesis), 24 frontend tests, CI on every push.
 
-- **Specs:** seven feature specs (`autopsy`, `sandbox`, `ritual`, `resurrection`, `rise`,
-  `graveyard-ui`, `mcp-osv`), each with `requirements.md` in EARS format, a `design.md` and a
-  `tasks.md`. The requirements and designs were written before any code, and the build
-  followed the task lists; the tasks are ticked off, with notes where reality differed (for example, the resurrection
-  spec gained three tasks during implementation once the demo repos exposed Python 2
-  semantics hiding in files that parse).
-- **Steering:** `sandbox-security.md` (cloned code is treated like malware: what may and may
-  not run on the host), `theme-and-tone.md` (UI vocabulary, colours, accessibility rules),
-  `code-style.md`, `product.md` and `tech.md`, scoped with `inclusion: always` or
-  `fileMatch` so frontend rules only apply to frontend files.
-- **Hooks:** run the backend tests when a Python file is saved, typecheck the frontend on
-  save, review new components against the accessibility rules, and re-query OSV whenever a
-  requirements or setup file changes.
-- **MCP:** a custom `mcp-osv` server (`query_vulns`, `get_vuln`) registered in
-  `.kiro/settings/mcp.json`, used by the vulnerability hook.
-- **Spec-driven output:** Necromancer itself generates a Kiro-style spec for every repository it
-  resurrects and ships it in the pull request under `.necromancer/plan/`.
+## How I used Kiro
+Everything Kiro reads is in `.kiro/` at the root of the repository.
 
-The specs, steering documents and implementation were written with an AI coding assistant
-(Claude Code), working in that spec → design → tasks order.
+**Spec-driven development.** Seven feature specs (`autopsy`, `sandbox`, `ritual`,
+`resurrection`, `rise`, `graveyard-ui`, `mcp-osv`), each with `requirements.md` in EARS
+format, `design.md` and `tasks.md`. Requirements and designs were written before any code, and
+the build followed the task lists. The tasks are ticked off, with notes where reality differed:
+the resurrection spec gained three tasks once the demo repos showed Python 2 semantics hiding
+in files that parse. The product is spec-driven too: Necromancer writes a Kiro-style spec for
+every repo it resurrects and ships it in the pull request under `.necromancer/plan/`.
 
-### Challenges I ran into
+**Steering.** `sandbox-security.md` treats cloned code like malware and lists what may and may
+not run on the host. `theme-and-tone.md` fixes the UI vocabulary (Summon, Death Certificate,
+Ritual, Rise), the palette and the accessibility rules. `code-style.md`, `product.md` and
+`tech.md` cover the rest. They are scoped with `inclusion: always` or `fileMatch`, so frontend
+rules only load for frontend files and sandbox rules only for backend files.
+
+**Agent hooks.** Four hooks: run the backend tests when a Python file is saved; typecheck the
+frontend on save; review every new React component against the accessibility rules; and
+re-query OSV, through the MCP server, whenever a requirements, `setup.py`, `setup.cfg` or
+`pyproject.toml` file changes.
+
+**MCP.** A custom `mcp-osv` server (MCP Python SDK v2) registered in
+`.kiro/settings/mcp.json`, so vulnerability lookups are available inside the IDE and drive the
+rescan hook. It vendors the same OSV logic as the app, so the IDE and the product agree.
+
+**Property-based testing.** Hypothesis properties cover the risky parts: the URL parser never
+crashes and never yields a path-traversal name on arbitrary input; the decay score stays within
+0–100 and always equals its visible breakdown; and rewritten Python 2 code (`iteritems`,
+`xrange`, …) returns the same results as the Python 2 meaning on generated dictionaries.
+Necromancer also *generates* hypothesis tests for the repos it resurrects, comparing each
+rewritten pure function with a frozen copy of the original.
+
+**Not used:** Kiro Crew, custom agents and Kiro powers.
+
+**How the code was written:** the specs, steering documents and implementation were written
+with an AI coding assistant (Claude Code), working in Kiro's spec → design → tasks order.
+
+## Challenges I ran into
 - **Python 2 semantics hide in code that parses.** PyClojure's tests compared `map(...)` to a
-  list, and pyfin compared `dict.keys()` to a list. Both files are valid Python 3 and both are
-  wrong in it. The fix was to detect a Python 2 *codebase* (any unparseable file or any
-  Python-2-only builtin) and apply full 2to3 semantics everywhere.
-- **Docker on macOS only shares `$HOME`.** A workspace under `/tmp` mounted as an empty folder
-  and the install probe "passed" with nothing to install. The sandbox now refuses to run on an
-  empty mount.
-- **Honesty in the UI.** The first version showed every finished job as "Risen". Now a repo
-  only glows green when its tests pass; otherwise it is "Stirring".
+  list; pyfin compared `dict.keys()` to a list. Both files are valid Python 3 and both are wrong
+  in it. The fix: detect a Python 2 *codebase* (any unparseable file or any Python-2-only
+  builtin) and apply full 2to3 semantics everywhere.
+- **Live updates that froze.** The ritual page could sit on "Awaiting the ritual" while the job
+  ran. The fix: snapshots carry the event sequence number, the client ignores replays the
+  snapshot already reflects, reopens the stream if it ends early, and polls if it goes quiet.
+- **Sandboxes on real servers.** On Linux the unprivileged test container couldn't read a
+  root-only file in `.git`, the copy failed, and pytest started scanning the whole filesystem.
+  Repos are now copied without `.git`, and a failed copy stops the run.
+- **Honesty in the UI.** A job that finished but still fails its tests is "Stirring", not
+  "Risen".
 
-### Accomplishments that I'm proud of
-- `opendoor-labs/pyfin` (13 known CVEs, numpy 1.8.1 pins that can't build on 3.12) goes to
-  **8/8 tests passing** with deterministic fixes alone, with no LLM involved.
-- The whole pipeline treats repositories as untrusted, and tests prove it: secrets never reach
-  the sandbox, `setup.py` is never executed, and the GitHub token never lands in git config.
+## Accomplishments that I'm proud of
+- pyfin from "won't install, 13 CVEs" to 8/8 passing tests on Python 3.12, with no LLM involved.
+- A pipeline that treats every repository as untrusted, with tests proving it: secrets never
+  reach the sandbox, `setup.py` never runs on the host, and the GitHub token never lands in git
+  config.
 
-### What I learned
-- "Parses on Python 3" is not the same as "works on Python 3". The most stubborn bugs were
-  Python 2 semantics (`map()` returning a list, `dict.keys()` compared to a list) in files that
-  look perfectly modern.
-- Deterministic tools should go first and the LLM last. 2to3, pyupgrade and a table of
-  removed APIs fixed most of the damage reproducibly; the LLM is reserved for what is left,
-  one file at a time, and its output is rejected unless it parses and passes the tests.
-- Running untrusted code safely takes many small decisions: no network during tests, a read-only
-  root, no secrets in the environment, never executing `setup.py` on the host. Each one gets a
-  test.
-- An honest UI matters. A job that "finished" but still fails its tests should not glow green.
+## What I learned
+- "Parses on Python 3" is not "works on Python 3".
+- Deterministic tools first, the LLM last, and only for what is left, one file at a time,
+  verified by tests.
+- Running untrusted code safely is many small decisions, and each one deserves a test.
 
-### What's next for Necromancer
-- Batch mode: resurrect every dead dependency in a `requirements.txt`
-- JavaScript/Node resurrection with the same pipeline
-- A GitHub App that comments a Death Certificate on PRs adding abandoned dependencies
+## What's next for Necromancer
+- Batch mode: resurrect every dead dependency in a `requirements.txt`.
+- The same pipeline for JavaScript and Node.
+- A GitHub App that posts a Death Certificate when a PR adds an abandoned dependency.
 
-### Built with
-python · fastapi · docker · next.js · typescript · tailwindcss · framer-motion · sqlite ·
-osv · github-api · anthropic-claude · mcp · kiro · hypothesis · fissix · pyupgrade
+## Built with
+
+python, fastapi, docker, next.js, typescript, tailwindcss, framer-motion, sqlite, osv, github-api, anthropic, mcp, kiro, hypothesis, fissix, pyupgrade, vercel
 
 ---
 
-## Demo video script (about 2:45)
+## Social Blitz post (optional bonus)
 
-Record at 1440p, browser zoom 110%, with a GitHub token and an Anthropic key configured. Pre-pull
-`python:3.12-slim` and run each demo once beforehand so pip caches are warm.
+The rules require the hashtag at the very start, and they ask for *your* favourite thing about
+Kiro. Fill in the bracket with your own words before posting.
 
-| Time | On screen | Say |
-|---|---|---|
-| 0:00 | Graveyard home page, fog drifting | "Thousands of Python packages companies depend on are dead. Necromancer brings them back." |
-| 0:12 | Click **opendoor-labs/pyfin** | "I'll summon a finance library abandoned in 2014." |
-| 0:15 | Autopsy steps lighting up | "It clones the repo, scans every file without running it, checks PyPI and OSV, and tries to install it on Python 3.12 in a sandbox." |
-| 0:28 | Death Certificate appears | "Cause of death: dependency rot. numpy 1.8 can't even build today, and there are 13 known vulnerabilities. Decay: 75 out of 100." |
-| 0:45 | Scroll through dependencies and CVEs | "Every finding has evidence: the old pins, the CVEs and the versions that fix them." |
-| 0:55 | **Begin the Ritual** → candles | "The ritual writes a Kiro-style spec, then runs each task. 2to3, pyupgrade, dependency bumps, generated tests…" |
-| 1:15 | Diff viewer | "Every change is a reviewable diff, labelled by which tool made it." |
-| 1:25 | Tests pass → tombstone cracks → **It lives!** | "Eight of eight tests pass on Python 3.12, and it opened a pull request." |
-| 1:35 | Click the PR on GitHub | "The PR carries the autopsy and the plan, so a reviewer knows exactly what happened." |
-| 1:50 | Summon **PyClojure**, fast-forward | "This one has real Python 2 syntax. Deterministic fixes get it most of the way, then Claude repairs the file the traceback blames, one file at a time." |
-| 2:15 | `.kiro/` folder in Kiro | "Built with Kiro: specs for every feature, steering for sandbox security and tone, hooks that rerun tests and rescan vulnerabilities, and my own OSV MCP server." |
-| 2:35 | Graveyard with risen graves | "Necromancer. Let dead code rest… or don't." |
+> #KiroweenHackathon26 I built Necromancer: paste an abandoned Python repo and it performs an
+> autopsy (Python 2 markers, dead dependencies, CVEs), writes a Kiro-style resurrection spec,
+> fixes it inside a network-isolated Docker sandbox, and opens a pull request. pyfin went from
+> 13 CVEs and "won't install" to 8/8 tests passing on Python 3.12. [Your favourite thing about
+> Kiro, in your words.] 🧟 https://github.com/Yashika2211/kiroween
 
----
+Paste the post's URL into the Devpost form.
 
-## Deploying
+## Blog post (optional bonus)
 
-The backend needs a Docker daemon to run sandboxes, so serverless hosts won't work for it.
-
-- **Backend:** a small VM (e.g. a 2 vCPU / 4 GB droplet or EC2 instance) with Docker:
-  `git clone … && cp .env.example .env && docker compose up -d --build api`, behind Caddy or nginx for TLS.
-  Set `NECRO_CORS_ORIGINS` to the frontend URL.
-- **Frontend:** Vercel (root directory `frontend/`) with `NEXT_PUBLIC_API_URL=https://<your-api-host>`,
-  or the `web` service in `docker-compose.yml`.
-- Pre-populate the graveyard for judges: `scripts/seed_demo.sh https://<your-api-host> --resurrect`.
-- `NECRO_RATE_LIMIT_PER_HOUR` (default 20 per client) protects the sandbox host from abuse.
+A ready draft is in [`docs/blog-post.md`](docs/blog-post.md). Publish it on dev.to, Medium or
+Hashnode, then paste its URL into the form. It already says it was written for Kiroween 2026,
+as the rules require.
